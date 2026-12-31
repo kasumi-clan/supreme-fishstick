@@ -1,0 +1,26 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install onnx==1.17.0 einops==0.8.0 numpy
+          G=https://github.com
+          curl -fL -O $G/swz30/Restormer/releases/download/v1.0/real_denoising.pth
+          curl -fL -O $G/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth
+          curl -fL -o esr.pth $G/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+          echo "4cae18bed8a291b9a5deeeab48756bbe6f61fcf7f31a4cca0969b24608601387  real_denoising.pth" | sha256sum -c
+          echo "e2cd4703ab14f4d01fd1383a8a8b266f9a5833dacee8e6a79d3bf21a1b6be5ad  GFPGANv1.4.pth" | sha256sum -c
+          python export.py
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: app/build/outputs/apk/debug/app-debug.apk, compression-level: 0, retention-days: 1 }
